@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { PaymentType } from "../lib/constants/paymentType";
+import {
+  PaymentType,
+  PaymentTypeLabel,
+  PaymentTypeLabels,
+} from "../lib/constants/paymentType";
 import { v4 as uuidv4 } from "uuid";
 
 export type PaymentMethod = {
@@ -7,6 +11,7 @@ export type PaymentMethod = {
   method: PaymentType;
   amount: number;
   remainingAmount?: number;
+  enabledButtons?: PaymentTypeLabel[];
 };
 
 // Format currency for display
@@ -31,6 +36,7 @@ const usePayment = () => {
       method: PaymentType.DEBIT_CARD,
       amount: totalPayment,
       remainingAmount: 0,
+      enabledButtons: PaymentTypeLabels,
     }),
     [totalPayment]
   );
@@ -46,6 +52,7 @@ const usePayment = () => {
           method: PaymentType.DEBIT_CARD,
           amount: totalPayment,
           remainingAmount: 0,
+          enabledButtons: PaymentTypeLabels,
         },
       ]);
     }
@@ -104,29 +111,112 @@ const usePayment = () => {
     // Always set the default payment method to DEBIT_CARD
     const newMethod: PaymentType = PaymentType.DEBIT_CARD;
 
+    const lastPayment = payments[payments.length - 1];
+    const enabledButtons = PaymentTypeLabels?.filter(({ value }) => {
+      if (
+        value === PaymentType.CREDIT_CARD ||
+        value === PaymentType.DEBIT_CARD
+      ) {
+        return true;
+      }
+      if (value === PaymentType.OTHER) {
+        if (lastPayment.method === PaymentType.CASH) {
+          return false;
+        }
+        return true;
+      }
+      if (value === PaymentType.CASH) {
+        if (lastPayment.method === PaymentType.OTHER) {
+          return true;
+        }
+        return false;
+      }
+      // Disable cash if already used
+      if (
+        lastPayment.method === PaymentType.CASH &&
+        value !== PaymentType.CASH
+      ) {
+        return false;
+      }
+    });
+
     const newPayment: PaymentMethod = {
       id: uuidv4(),
       method: newMethod,
       amount: Number(remainingTotal.toFixed(2)),
       remainingAmount: 0,
+      enabledButtons,
     };
 
     setPayments((prev) => [...prev, newPayment]);
   }, [remainingTotal, usedMethods]);
 
-  const updatePaymentMethod = useCallback((id: string, method: PaymentType) => {
-    setPayments((prevPayments) =>
-      prevPayments.map((payment) => {
-        if (payment.id === id) {
-          return {
-            ...payment,
-            method,
-          };
+  const updatePaymentMethod = useCallback(
+    (id: string, method: PaymentType, index: number) => {
+      setPayments((payments) => {
+        const prevPayments: PaymentMethod[] = payments.slice(0, index);
+
+        const currentPayment: PaymentMethod = payments.find(
+          (p) => p.id === id
+        ) as PaymentMethod;
+
+        const nextPayments: PaymentMethod[] = payments.slice(index + 1);
+        if (method === PaymentType.CASH) {
+          prevPayments?.map((payment) => {
+            payment.enabledButtons = PaymentTypeLabels?.filter(
+              (btn) => btn.value !== PaymentType.CASH
+            );
+
+            return payment;
+          });
+
+          nextPayments?.map((payment) => {
+            payment.enabledButtons = PaymentTypeLabels?.filter(
+              (btn) =>
+                btn.value !== PaymentType.CASH &&
+                btn.value !== PaymentType.OTHER
+            );
+            return payment;
+          });
         }
-        return payment;
-      })
-    );
-  }, []);
+
+        if (method === PaymentType.OTHER) {
+          prevPayments?.map((payment) => {
+            payment.enabledButtons = PaymentTypeLabels;
+            return payment;
+          });
+          nextPayments?.map((payment) => {
+            payment.enabledButtons = PaymentTypeLabels;
+            return payment;
+          });
+        }
+
+        if (
+          method === PaymentType.CREDIT_CARD ||
+          method === PaymentType.DEBIT_CARD
+        ) {
+          prevPayments?.map((payment) => {
+            payment.enabledButtons = PaymentTypeLabels;
+            return payment;
+          });
+
+          nextPayments?.map((payment) => {
+            payment.enabledButtons = PaymentTypeLabels?.filter(
+              (btn) => btn.value !== PaymentType.CASH
+            );
+            return payment;
+          });
+        }
+
+        return [
+          ...prevPayments,
+          { ...currentPayment, method },
+          ...nextPayments,
+        ];
+      });
+    },
+    []
+  );
 
   const updatePaymentAmount = useCallback((id: string, amount: number) => {
     setPayments((prevPayments) => {
@@ -145,69 +235,6 @@ const usePayment = () => {
     });
   }, []);
 
-  // Check if a method should be disabled
-  const isMethodDisabled = useCallback(
-    (method: PaymentType, paymentId?: string): boolean => {
-      // For a specific payment, check if switching to this method should be disabled
-      if (paymentId) {
-        const otherPayments = payments.filter((p) => p.id !== paymentId);
-
-        // Check if method is already used by other payments
-        const otherMethodsUsed = new Set<PaymentType>();
-        otherPayments.forEach((p) => otherMethodsUsed.add(p.method));
-
-        // If cash is already used in any other payment, disable cash for this payment
-        if (
-          otherMethodsUsed.has(PaymentType.CASH) &&
-          method === PaymentType.CASH
-        ) {
-          return true;
-        }
-
-        // If cash is already used, disable other payment methods for this payment
-        if (
-          otherMethodsUsed.has(PaymentType.CASH) &&
-          method === PaymentType.OTHER
-        ) {
-          return true;
-        }
-
-        // If credit or debit is used in any other payment, disable cash for this payment
-        if (
-          (otherMethodsUsed.has(PaymentType.CREDIT_CARD) ||
-            otherMethodsUsed.has(PaymentType.DEBIT_CARD)) &&
-          method === PaymentType.CASH
-        ) {
-          return true;
-        }
-      } else {
-        // For new payments, check if method should be disabled based on existing payments
-
-        // If cash is already used in any payment, disable cash for new payments
-        if (usedMethods.has(PaymentType.CASH) && method === PaymentType.CASH) {
-          return true;
-        }
-
-        // If cash is already used, disable other payment methods for new payments
-        if (usedMethods.has(PaymentType.CASH) && method === PaymentType.OTHER) {
-          return true;
-        }
-
-        // If credit or debit is used, disable cash for new payments
-        if (
-          (usedMethods.has(PaymentType.CREDIT_CARD) ||
-            usedMethods.has(PaymentType.DEBIT_CARD)) &&
-          method === PaymentType.CASH
-        ) {
-          return true;
-        }
-      }
-
-      return false;
-    },
-    [usedMethods, payments]
-  );
-
   return {
     totalPayment,
     setTotalPayment,
@@ -217,7 +244,6 @@ const usePayment = () => {
     handleAddPayment,
     updatePaymentMethod,
     updatePaymentAmount,
-    isMethodDisabled,
     formatCurrency,
     defaultPayment,
   };

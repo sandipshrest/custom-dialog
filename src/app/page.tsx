@@ -13,7 +13,7 @@ import {
 import CustomDialog from "../components/CustomDialog";
 import { usePaymentContext } from "@/context/PaymentContext";
 import { v4 as uuidv4 } from "uuid";
-import { PaymentType } from "@/lib/constants/paymentType";
+import { PaymentType, PaymentTypeLabels } from "@/lib/constants/paymentType";
 
 export default function Home() {
   const [open, setOpen] = useState(false);
@@ -26,32 +26,38 @@ export default function Home() {
   const handleClose = () => {
     setOpen(false);
     // Create a new payment with a new ID when closing
-    setPayments([{
-      id: uuidv4(),
-      method: PaymentType.DEBIT_CARD,
-      amount: totalPayment,
-      remainingAmount: 0,
-    }]);
+    setPayments([
+      {
+        id: uuidv4(),
+        method: PaymentType.DEBIT_CARD,
+        amount: totalPayment,
+        remainingAmount: 0,
+        enabledButtons: PaymentTypeLabels,
+      },
+    ]);
   };
 
   const completePayment = () => {
     // Make a deep copy of the current payments
     const finalPayments = JSON.parse(JSON.stringify(payments));
-    
+
     // Log the payments first
     console.log("Payments completed:", finalPayments);
-    
+
     // Then close the dialog and reset for next use
     setOpen(false);
-    
+
     // Reset payments after completing
     setTimeout(() => {
-      setPayments([{
-        id: uuidv4(),
-        method: PaymentType.DEBIT_CARD,
-        amount: totalPayment,
-        remainingAmount: 0,
-      }]);
+      setPayments([
+        {
+          id: uuidv4(),
+          method: PaymentType.DEBIT_CARD,
+          amount: totalPayment,
+          remainingAmount: 0,
+          enabledButtons: PaymentTypeLabels,
+        },
+      ]);
     }, 100);
   };
 

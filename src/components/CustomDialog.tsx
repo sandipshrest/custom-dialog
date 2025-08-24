@@ -45,7 +45,6 @@ export default function CustomDialog({
     handleAddPayment,
     updatePaymentMethod,
     updatePaymentAmount,
-    isMethodDisabled,
     formatCurrency,
   } = usePaymentContext();
 
@@ -56,6 +55,8 @@ export default function CustomDialog({
     },
     [updatePaymentAmount]
   );
+
+  console.log("Rendering CustomDialog with payments:", payments);
 
   return (
     <Dialog
@@ -104,11 +105,10 @@ export default function CustomDialog({
                 <Button
                   key={value}
                   variant={value === payment.method ? "contained" : "outlined"}
-                  onClick={() => updatePaymentMethod(payment.id, value)}
-                  disabled={
-                    isMethodDisabled(value, payment.id) ||
-                    index < payments.length - 1
-                  }
+                  onClick={() => updatePaymentMethod(payment.id, value, index)}
+                  disabled={!payment.enabledButtons?.some(
+                    (btn) => btn.value === value
+                  )}
                 >
                   {label}
                 </Button>

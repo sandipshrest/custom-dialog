@@ -12,9 +12,8 @@ interface PaymentContextType {
   payments: PaymentMethod[];
   setPayments: React.Dispatch<React.SetStateAction<PaymentMethod[]>>;
   handleAddPayment: () => void;
-  updatePaymentMethod: (id: string, method: PaymentType) => void;
+  updatePaymentMethod: (id: string, method: PaymentType, index: number) => void;
   updatePaymentAmount: (id: string, amount: number) => void;
-  isMethodDisabled: (method: PaymentType, paymentId?: string) => boolean;
   formatCurrency: (amount: number) => string;
   defaultPayment: PaymentMethod;
 }
