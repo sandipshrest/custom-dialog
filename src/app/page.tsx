@@ -10,7 +10,7 @@ import {
   AppBar,
   Toolbar,
 } from "@mui/material";
-import CustomDialog from "./components/CustomDialog";
+import CustomDialog from "../components/CustomDialog";
 
 export default function Home() {
   const [open, setOpen] = useState(false);
@@ -56,7 +56,7 @@ export default function Home() {
           <CustomDialog
             open={open}
             onClose={handleClose}
-            title="Sample Dialog"
+            title="Checkout"
             content="This is a custom dialog created with Material UI components."
             actions={[
               { label: "Cancel", onClick: handleClose, color: "inherit" },
