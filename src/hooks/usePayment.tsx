@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { PaymentType } from "../lib/constants/paymentType";
 import { v4 as uuidv4 } from "uuid";
 
@@ -24,17 +24,36 @@ const usePayment = () => {
   // Track which payment methods are used
   const [usedMethods, setUsedMethods] = useState<Set<PaymentType>>(new Set());
 
-  const defaultPayment: PaymentMethod = {
-    id: uuidv4(),
-    method: PaymentType.DEBIT_CARD,
-    amount: totalPayment,
-    remainingAmount: 0,
-  };
+  // Create a memoized defaultPayment to avoid recreation on each render
+  const defaultPayment = useMemo(
+    () => ({
+      id: uuidv4(),
+      method: PaymentType.DEBIT_CARD,
+      amount: totalPayment,
+      remainingAmount: 0,
+    }),
+    [totalPayment]
+  );
 
-  const [payments, setPayments] = useState<PaymentMethod[]>([defaultPayment]);
+  const [payments, setPayments] = useState<PaymentMethod[]>([]);
 
-  // Update usedMethods whenever payments change
+  // Initialize payments with defaultPayment when the component mounts
   useEffect(() => {
+    if (payments.length === 0) {
+      setPayments([
+        {
+          id: uuidv4(),
+          method: PaymentType.DEBIT_CARD,
+          amount: totalPayment,
+          remainingAmount: 0,
+        },
+      ]);
+    }
+  }, [payments.length, totalPayment]);
+
+  // Update usedMethods and calculate remaining amounts whenever payments change
+  useEffect(() => {
+    // Update used methods
     const methods = new Set<PaymentType>();
     payments.forEach((payment) => methods.add(payment.method));
     setUsedMethods(methods);
@@ -46,57 +65,44 @@ const usePayment = () => {
     );
     const remaining = Math.max(0, totalPayment - totalPaid);
     setRemainingTotal(remaining);
-
-    // Update remaining amounts for each payment
-    let runningTotal = 0;
-    setPayments((prevPayments) =>
-      prevPayments.map((payment, index) => {
-        runningTotal += payment.amount;
-        const remainingAfterThisPayment = Math.max(
-          0,
-          totalPayment - runningTotal
-        );
-        return {
-          ...payment,
-          remainingAmount: remainingAfterThisPayment,
-        };
-      })
-    );
   }, [payments, totalPayment]);
+
+  // Separate effect to update the remaining amounts
+  // This prevents the infinite loop by not having setPayments dependent on payments
+  useEffect(() => {
+    // Skip calculation if no payments
+    if (!payments.length) return;
+
+    // Calculate remaining amounts for each payment without creating a new payments array
+    let runningTotal = 0;
+    const updatedPayments = payments.map((payment) => {
+      runningTotal += payment.amount;
+      const remainingAfterThisPayment = Math.max(
+        0,
+        totalPayment - runningTotal
+      );
+      return {
+        ...payment,
+        remainingAmount: remainingAfterThisPayment,
+      };
+    });
+
+    // Only update if the remaining amounts have changed
+    const hasChanged = updatedPayments.some(
+      (payment, index) =>
+        payment.remainingAmount !== payments[index].remainingAmount
+    );
+
+    if (hasChanged) {
+      setPayments(updatedPayments);
+    }
+  }, [totalPayment, payments.length]);
 
   const handleAddPayment = useCallback(() => {
     if (remainingTotal <= 0) return;
 
-    // Determine which payment method is available
-    let newMethod: PaymentType = PaymentType.DEBIT_CARD;
-
-    // If cash is used, don't allow another cash payment
-    if (usedMethods.has(PaymentType.CASH)) {
-      // Prefer debit, then credit, then other
-      if (!usedMethods.has(PaymentType.DEBIT_CARD)) {
-        newMethod = PaymentType.DEBIT_CARD;
-      } else if (!usedMethods.has(PaymentType.CREDIT_CARD)) {
-        newMethod = PaymentType.CREDIT_CARD;
-      } else {
-        newMethod = PaymentType.OTHER;
-      }
-    }
-    // If credit/debit is used, don't allow cash
-    else if (
-      usedMethods.has(PaymentType.CREDIT_CARD) ||
-      usedMethods.has(PaymentType.DEBIT_CARD)
-    ) {
-      if (!usedMethods.has(PaymentType.DEBIT_CARD)) {
-        newMethod = PaymentType.DEBIT_CARD;
-      } else if (!usedMethods.has(PaymentType.CREDIT_CARD)) {
-        newMethod = PaymentType.CREDIT_CARD;
-      } else {
-        newMethod = PaymentType.OTHER;
-      }
-    } else {
-      // No restrictions yet, we can use any payment method
-      newMethod = PaymentType.DEBIT_CARD; // Default to debit card
-    }
+    // Always set the default payment method to DEBIT_CARD
+    const newMethod: PaymentType = PaymentType.DEBIT_CARD;
 
     const newPayment: PaymentMethod = {
       id: uuidv4(),
@@ -124,14 +130,18 @@ const usePayment = () => {
 
   const updatePaymentAmount = useCallback((id: string, amount: number) => {
     setPayments((prevPayments) => {
-      // Get the payment to update
-      const paymentToUpdate = prevPayments.find((p) => p.id === id);
-      if (!paymentToUpdate) return prevPayments;
+      // Find the payment to update
+      const paymentIndex = prevPayments.findIndex((p) => p.id === id);
+      if (paymentIndex === -1) return prevPayments;
 
-      // Update the payment
-      return prevPayments.map((payment) =>
-        payment.id === id ? { ...payment, amount } : payment
-      );
+      // Create a new array with the updated payment
+      const updatedPayments = [...prevPayments];
+      updatedPayments[paymentIndex] = {
+        ...updatedPayments[paymentIndex],
+        amount,
+      };
+
+      return updatedPayments;
     });
   }, []);
 
@@ -140,7 +150,6 @@ const usePayment = () => {
     (method: PaymentType, paymentId?: string): boolean => {
       // For a specific payment, check if switching to this method should be disabled
       if (paymentId) {
-        const currentPayment = payments.find((p) => p.id === paymentId);
         const otherPayments = payments.filter((p) => p.id !== paymentId);
 
         // Check if method is already used by other payments
@@ -210,6 +219,7 @@ const usePayment = () => {
     updatePaymentAmount,
     isMethodDisabled,
     formatCurrency,
+    defaultPayment,
   };
 };
 

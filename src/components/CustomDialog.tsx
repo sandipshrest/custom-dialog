@@ -1,6 +1,3 @@
-"use client";
-
-import usePayment from "@/hooks/usePayment";
 import { PaymentType, PaymentTypeLabels } from "@/lib/constants/paymentType";
 import {
   Dialog,
@@ -19,6 +16,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { useCallback } from "react";
+import { usePaymentContext } from "@/context/PaymentContext";
 
 type DialogAction = {
   label: string;
@@ -49,7 +47,7 @@ export default function CustomDialog({
     updatePaymentAmount,
     isMethodDisabled,
     formatCurrency,
-  } = usePayment();
+  } = usePaymentContext();
 
   const handleAmountChange = useCallback(
     (id: string, value: string) => {
@@ -82,11 +80,11 @@ export default function CustomDialog({
             Payment receipt total: ${formatCurrency(totalPayment)}
           </DialogContentText>
 
-          <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+          {/* <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
             <Typography variant="body2" color="text.secondary">
               Remaining: ${formatCurrency(remainingTotal)}
             </Typography>
-          </Box>
+          </Box> */}
           <Divider sx={{ mb: 2 }} />
         </Box>
 
