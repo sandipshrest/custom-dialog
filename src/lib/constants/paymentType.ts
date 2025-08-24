@@ -5,9 +5,26 @@ export enum PaymentType {
   OTHER = "OTHER",
 }
 
-export const PaymentTypeLabels: Record<PaymentType, string> = {
-  [PaymentType.CREDIT_CARD]: "Credit Card",
-  [PaymentType.DEBIT_CARD]: "Debit Card",
-  [PaymentType.CASH]: "Cash",
-  [PaymentType.OTHER]: "Other",
+export type PaymentTypeLabel = {
+  label: string;
+  value: PaymentType;
 };
+
+export const PaymentTypeLabels: PaymentTypeLabel[] = [
+  {
+    label: "Debit Card",
+    value: PaymentType.DEBIT_CARD,
+  },
+  {
+    label: "Credit Card",
+    value: PaymentType.CREDIT_CARD,
+  },
+  {
+    label: "Cash",
+    value: PaymentType.CASH,
+  },
+  {
+    label: "Other",
+    value: PaymentType.OTHER,
+  },
+];

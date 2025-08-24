@@ -57,11 +57,10 @@ export default function Home() {
             open={open}
             onClose={handleClose}
             title="Checkout"
-            content="This is a custom dialog created with Material UI components."
             actions={[
               { label: "Cancel", onClick: handleClose, color: "inherit" },
               {
-                label: "Confirm",
+                label: "Checkout",
                 onClick: handleClose,
                 color: "primary",
                 variant: "contained",
