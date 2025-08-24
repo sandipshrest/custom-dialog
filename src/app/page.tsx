@@ -41,7 +41,7 @@ export default function Home() {
 
           <Typography variant="body1" paragraph>
             This is a simple demo showing how to use Material UI with Next.js
-            and create custom dialogs.
+            and create custom payment dialogs.
           </Typography>
 
           <Button
@@ -50,7 +50,7 @@ export default function Home() {
             onClick={handleOpen}
             sx={{ mt: 2 }}
           >
-            Open Dialog
+            Open Payment Dialog
           </Button>
 
           <CustomDialog
@@ -60,7 +60,7 @@ export default function Home() {
             actions={[
               { label: "Cancel", onClick: handleClose, color: "inherit" },
               {
-                label: "Checkout",
+                label: "Complete Payment",
                 onClick: handleClose,
                 color: "primary",
                 variant: "contained",

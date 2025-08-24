@@ -1,7 +1,7 @@
 "use client";
 
 import usePayment from "@/hooks/usePayment";
-import { PaymentTypeLabels } from "@/lib/constants/paymentType";
+import { PaymentType, PaymentTypeLabels } from "@/lib/constants/paymentType";
 import {
   Dialog,
   DialogTitle,
@@ -12,7 +12,13 @@ import {
   ButtonProps,
   ButtonGroup,
   Input,
+  TextField,
+  Typography,
+  Box,
+  Divider,
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import { useCallback } from "react";
 
 type DialogAction = {
   label: string;
@@ -34,7 +40,24 @@ export default function CustomDialog({
   title,
   actions,
 }: CustomDialogProps) {
-  const { totalPayment, payments, handleAddPayment } = usePayment();
+  const {
+    totalPayment,
+    payments,
+    remainingTotal,
+    handleAddPayment,
+    updatePaymentMethod,
+    updatePaymentAmount,
+    isMethodDisabled,
+    formatCurrency,
+  } = usePayment();
+
+  const handleAmountChange = useCallback(
+    (id: string, value: string) => {
+      const amount = parseFloat(value) || 0;
+      updatePaymentAmount(id, amount);
+    },
+    [updatePaymentAmount]
+  );
 
   return (
     <Dialog
@@ -42,35 +65,93 @@ export default function CustomDialog({
       onClose={onClose}
       aria-labelledby="dialog-title"
       aria-describedby="dialog-description"
+      fullWidth
+      maxWidth="sm"
     >
       <DialogTitle id="dialog-title">{title}</DialogTitle>
-      <DialogContent className="space-y-4">
-        <DialogContentText className="!mb-4 !text-black !text-xl !font-semibold">
-          Payment receipt total: {totalPayment}{" "}
-        </DialogContentText>
-        {payments?.map((payment) => (
-          <div className="space-y-1" key={payment.id}>
-            <ButtonGroup fullWidth size="small" color="primary">
-              {PaymentTypeLabels?.map(({ label, value }, index) => (
+      <DialogContent>
+        <Box sx={{ mt: 2, mb: 3 }}>
+          <DialogContentText
+            sx={{
+              mb: 2,
+              color: "text.primary",
+              fontWeight: 600,
+              fontSize: "1.1rem",
+            }}
+          >
+            Payment receipt total: ${formatCurrency(totalPayment)}
+          </DialogContentText>
+
+          <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              Remaining: ${formatCurrency(remainingTotal)}
+            </Typography>
+          </Box>
+          <Divider sx={{ mb: 2 }} />
+        </Box>
+
+        {payments?.map((payment, index) => (
+          <Box key={payment.id} sx={{ mb: 3 }}>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+              Payment #{index + 1}
+            </Typography>
+
+            <ButtonGroup
+              fullWidth
+              size="small"
+              color="primary"
+              sx={{ mb: 1.5 }}
+            >
+              {PaymentTypeLabels?.map(({ label, value }) => (
                 <Button
-                  className="!w-[300px]"
-                  variant={value === payment.method ? "contained" : "outlined"}
                   key={value}
+                  variant={value === payment.method ? "contained" : "outlined"}
+                  onClick={() => updatePaymentMethod(payment.id, value)}
+                  disabled={
+                    isMethodDisabled(value, payment.id) ||
+                    index < payments.length - 1
+                  }
                 >
                   {label}
                 </Button>
               ))}
             </ButtonGroup>
-            <div className="flex items-center gap-4">
-              <Input value={payment.amount} />
-              <p>Remaiing: {payment.remainingAmount}</p>
-            </div>
-          </div>
+
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <TextField
+                label="Amount"
+                type="number"
+                size="small"
+                fullWidth
+                value={
+                  payment.method === PaymentType.CASH
+                    ? Math.round(payment.amount)
+                    : payment.amount
+                }
+                onChange={(e) => handleAmountChange(payment.id, e.target.value)}
+                InputProps={{
+                  startAdornment: <Typography sx={{ mr: 0.5 }}>$</Typography>,
+                }}
+              />
+              <Typography variant="body2" sx={{ minWidth: 150 }}>
+                Remaining: ${formatCurrency(payment.remainingAmount ?? 0)}
+              </Typography>
+            </Box>
+          </Box>
         ))}
-        <Button variant="outlined" onClick={handleAddPayment}>
-          Add Payment
+
+        <Button
+          variant="outlined"
+          startIcon={<AddIcon />}
+          onClick={handleAddPayment}
+          disabled={remainingTotal <= 0}
+          fullWidth
+          sx={{ mt: 1 }}
+        >
+          Add Payment Method
         </Button>
       </DialogContent>
+
       <DialogActions>
         {actions.map((action, index) => (
           <Button
